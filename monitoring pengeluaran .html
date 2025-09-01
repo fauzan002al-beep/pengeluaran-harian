@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pencatatan Keuangan Harian</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+    }
+    .form-container, .table-container, .saldo-container {
+      background: #fff;
+      padding: 20px;
+      margin: 15px auto;
+      border-radius: 10px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      max-width: 700px;
+    }
+    input, button {
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      width: 100%;
+    }
+    button {
+      background: #3498db;
+      color: white;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      padding: 10px;
+      text-align: center;
+      border: 1px solid #ddd;
+    }
+    th {
+      background: #3498db;
+      color: white;
+    }
+    .total, .saldo {
+      font-weight: bold;
+      margin-top: 15px;
+      text-align: right;
+    }
+    .delete-btn {
+      background: #e74c3c;
+      padding: 5px 10px;
+      border: none;
+      border-radius: 5px;
+      color: white;
+      cursor: pointer;
+    }
+    .delete-btn:hover {
+      background: #c0392b;
+    }
+  </style>
+</head>
+<body>
+  <h1>Pencatatan Keuangan Harian</h1>
+
+  <!-- Input saldo awal -->
+  <div class="saldo-container">
+    <h3>Saldo Awal</h3>
+    <input type="text" id="saldoAwal" placeholder="Masukkan saldo awal (Rp)">
+    <button onclick="setSaldo()">Set Saldo</button>
+  </div>
+  
+  <!-- Input pemasukan -->
+  <div class="form-container">
+    <h3>Tambah Pemasukan</h3>
+    <input type="date" id="tanggalMasuk">
+    <input type="text" id="deskripsiMasuk" placeholder="Deskripsi">
+    <input type="text" id="jumlahMasuk" placeholder="Jumlah (Rp)">
+    <button onclick="tambahPemasukan()">Tambah Pemasukan</button>
+  </div>
+
+  <!-- Input pengeluaran -->
+  <div class="form-container">
+    <h3>Tambah Pengeluaran</h3>
+    <input type="date" id="tanggalKeluar">
+    <input type="text" id="deskripsiKeluar" placeholder="Deskripsi">
+    <input type="text" id="jumlahKeluar" placeholder="Jumlah (Rp)">
+    <button onclick="tambahPengeluaran()">Tambah Pengeluaran</button>
+  </div>
+
+  <!-- Tabel pemasukan -->
+  <div class="table-container">
+    <h3>Daftar Pemasukan</h3>
+    <table id="tabelPemasukan">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Deskripsi</th>
+          <th>Jumlah (Rp)</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="total" id="totalPemasukan">Total Pemasukan: Rp 0</div>
+  </div>
+
+  <!-- Tabel pengeluaran -->
+  <div class="table-container">
+    <h3>Daftar Pengeluaran</h3>
+    <table id="tabelPengeluaran">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Deskripsi</th>
+          <th>Jumlah (Rp)</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="total" id="totalPengeluaran">Total Pengeluaran: Rp 0</div>
+  </div>
+
+  <!-- Ringkasan saldo -->
+  <div class="saldo-container">
+    <div class="saldo" id="sisaSaldo">Sisa Saldo: Rp 0</div>
+    <button onclick="resetData()" style="background:#e67e22;">Reset Semua</button>
+  </div>
+
+  <script>
+    let dataPemasukan = JSON.parse(localStorage.getItem("pemasukan")) || [];
+    let dataPengeluaran = JSON.parse(localStorage.getItem("pengeluaran")) || [];
+    let saldoAwal = JSON.parse(localStorage.getItem("saldoAwal")) || 0;
+
+    // Fungsi format angka dengan koma ribuan
+    function formatInputAngka(input) {
+      input.addEventListener("input", function(e) {
+        let value = this.value.replace(/[^0-9]/g, ""); // hanya angka
+        if (value) {
+          this.value = parseInt(value).toLocaleString("id-ID");
+        } else {
+          this.value = "";
+        }
+      });
+    }
+
+    // Terapkan format ke semua input angka
+    formatInputAngka(document.getElementById("saldoAwal"));
+    formatInputAngka(document.getElementById("jumlahMasuk"));
+    formatInputAngka(document.getElementById("jumlahKeluar"));
+
+    function parseAngka(str) {
+      return parseInt(str.replace(/\./g, "").replace(/,/g, "")) || 0;
+    }
+
+    function setSaldo() {
+      saldoAwal = parseAngka(document.getElementById("saldoAwal").value);
+      if (isNaN(saldoAwal) || saldoAwal < 0) {
+        alert("Saldo tidak valid!");
+        return;
+      }
+      localStorage.setItem("saldoAwal", saldoAwal);
+      renderTable();
+    }
+
+    function renderTable() {
+      const tbodyMasuk = document.querySelector("#tabelPemasukan tbody");
+      const tbodyKeluar = document.querySelector("#tabelPengeluaran tbody");
+      tbodyMasuk.innerHTML = "";
+      tbodyKeluar.innerHTML = "";
+
+      let totalMasuk = 0;
+      let totalKeluar = 0;
+
+      dataPemasukan.forEach((item, index) => {
+        totalMasuk += item.jumlah;
+        const row = `<tr>
+          <td>${item.tanggal}</td>
+          <td>${item.deskripsi}</td>
+          <td>Rp ${item.jumlah.toLocaleString("id-ID")}</td>
+          <td><button class="delete-btn" onclick="hapusPemasukan(${index})">Hapus</button></td>
+        </tr>`;
+        tbodyMasuk.innerHTML += row;
+      });
+
+      dataPengeluaran.forEach((item, index) => {
+        totalKeluar += item.jumlah;
+        const row = `<tr>
+          <td>${item.tanggal}</td>
+          <td>${item.deskripsi}</td>
+          <td>Rp ${item.jumlah.toLocaleString("id-ID")}</td>
+          <td><button class="delete-btn" onclick="hapusPengeluaran(${index})">Hapus</button></td>
+        </tr>`;
+        tbodyKeluar.innerHTML += row;
+      });
+
+      document.getElementById("totalPemasukan").innerText = "Total Pemasukan: Rp " + totalMasuk.toLocaleString("id-ID");
+      document.getElementById("totalPengeluaran").innerText = "Total Pengeluaran: Rp " + totalKeluar.toLocaleString("id-ID");
+
+      let sisa = saldoAwal + totalMasuk - totalKeluar;
+      document.getElementById("sisaSaldo").innerText = "Sisa Saldo: Rp " + sisa.toLocaleString("id-ID");
+
+      localStorage.setItem("pemasukan", JSON.stringify(dataPemasukan));
+      localStorage.setItem("pengeluaran", JSON.stringify(dataPengeluaran));
+    }
+
+    function tambahPemasukan() {
+      const tanggal = document.getElementById("tanggalMasuk").value;
+      const deskripsi = document.getElementById("deskripsiMasuk").value;
+      const jumlah = parseAngka(document.getElementById("jumlahMasuk").value);
+
+      if (!tanggal || !deskripsi || jumlah <= 0) {
+        alert("Mohon isi semua data pemasukan!");
+        return;
+      }
+
+      dataPemasukan.push({ tanggal, deskripsi, jumlah });
+      renderTable();
+
+      document.getElementById("tanggalMasuk").value = "";
+      document.getElementById("deskripsiMasuk").value = "";
+      document.getElementById("jumlahMasuk").value = "";
+    }
+
+    function tambahPengeluaran() {
+      const tanggal = document.getElementById("tanggalKeluar").value;
+      const deskripsi = document.getElementById("deskripsiKeluar").value;
+      const jumlah = parseAngka(document.getElementById("jumlahKeluar").value);
+
+      if (!tanggal || !deskripsi || jumlah <= 0) {
+        alert("Mohon isi semua data pengeluaran!");
+        return;
+      }
+
+      dataPengeluaran.push({ tanggal, deskripsi, jumlah });
+      renderTable();
+
+      document.getElementById("tanggalKeluar").value = "";
+      document.getElementById("deskripsiKeluar").value = "";
+      document.getElementById("jumlahKeluar").value = "";
+    }
+
+    function hapusPemasukan(index) {
+      dataPemasukan.splice(index, 1);
+      renderTable();
+    }
+
+    function hapusPengeluaran(index) {
+      dataPengeluaran.splice(index, 1);
+      renderTable();
+    }
+
+    function resetData() {
+      if (confirm("Apakah Anda yakin ingin menghapus semua data?")) {
+        dataPemasukan = [];
+        dataPengeluaran = [];
+        saldoAwal = 0;
+        localStorage.removeItem("pemasukan");
+        localStorage.removeItem("pengeluaran");
+        localStorage.removeItem("saldoAwal");
+        renderTable();
+      }
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
